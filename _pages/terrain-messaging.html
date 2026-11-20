@@ -1,0 +1,456 @@
+---
+layout: null
+permalink: /terrain-messaging/
+sitemap: false
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Terrain Messaging Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f6f7f6; --surface: #ffffff; --ink: #18201f; --muted: #5a6866; --line: #d8dfdd;
+  --accent: #1f6f66; --accent-soft: #e2efec; --peer: #8a5a1c; --peer-soft: #f5ecdf;
+  --display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111615; --surface: #19201f; --ink: #e6ecea; --muted: #9aaba8; --line: #2c3634;
+    --accent: #6cc3b7; --accent-soft: #1d3330; --peer: #e0aa62; --peer-soft: #33281a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 960px; margin: 0 auto; padding-block: 56px 80px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1.15; font-weight: 700; }
+h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font: 500 0.75rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+.eyebrow.peer { color: var(--peer); }
+.lede { font-size: 1.12rem; color: var(--muted); }
+header, section { display: flex; flex-direction: column; gap: 18px; }
+.note { font-size: 0.88rem; color: var(--muted); }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a { font: 500 0.8rem/1 var(--mono); color: var(--accent); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 8px 12px; border-radius: 4px; }
+.toc a:hover, .toc a:focus-visible { border-color: var(--accent); outline: none; }
+.toc a.peer { color: var(--peer); }
+.callout { background: var(--accent-soft); border-radius: 6px; padding: 14px 18px; font-size: 0.93rem; }
+
+/* strata */
+.strata { display: flex; flex-direction: column; gap: 10px; }
+.stratum { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 6px; padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stratum .tag { font: 500 0.7rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.stratum p { font-size: 0.9rem; color: var(--muted); }
+.stratum .ex { font: 500 0.78rem/1.4 var(--mono); color: var(--accent); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-inline: 20px; }
+.peers { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; margin-inline: 40px; }
+.usecase { border-top-color: var(--peer); background: var(--peer-soft); }
+.usecase .ex { color: var(--peer); }
+.link { display: flex; flex-direction: column; justify-content: center; align-items: center; font: 500 0.7rem/1.2 var(--mono); color: var(--peer); text-align: center; }
+.dim { opacity: 0.7; }
+@media (max-width: 640px) {
+  .row2, .peers { grid-template-columns: 1fr; margin-inline: 0; }
+  .link { flex-direction: row; gap: 6px; }
+}
+
+/* tables */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font: 500 0.72rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); background: var(--bg); }
+tbody tr:last-child td { border-bottom: 0; }
+.matrix table { min-width: 520px; }
+td.c, th.c { text-align: center; }
+.on, .off { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+.on { background: var(--accent); }
+.off { border: 1.5px solid var(--line); }
+.ex-table table { min-width: 620px; }
+.ex-table td.f { width: 30%; min-width: 180px; }
+.ex-table td.f b { display: block; font-family: var(--mono); font-weight: 500; font-size: 0.84rem; color: var(--ink); }
+.ex-table td.f .t { display: inline-block; font: 400 0.72rem/1 var(--mono); color: var(--accent); background: var(--accent-soft); padding: 3px 6px; border-radius: 3px; margin-top: 6px; }
+.ex-table td.f span.d { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+.ex-table.peer td.f .t { color: var(--peer); background: var(--peer-soft); }
+.ex-table tr.group td { background: var(--accent-soft); font: 600 0.72rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); padding-block: 8px; }
+.ex-table.peer tr.group td { background: var(--peer-soft); color: var(--peer); }
+.ex-table td.v p + p { margin-top: 10px; }
+.ex-table ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
+.ex-table li::marker { color: var(--accent); }
+.chip { display: inline-block; font: 500 0.76rem/1 var(--mono); padding: 4px 8px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); margin: 0 4px 4px 0; }
+.sub { margin-top: 10px; }
+.sub-label { font: 500 0.72rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; display: block; }
+.pillar { border-left: 3px solid var(--accent); padding-left: 12px; }
+.pillar + .pillar { margin-top: 16px; }
+.pillar .h { font-style: italic; }
+.pillar .meta { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+.layer { padding-top: 12px; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+.quote { font-style: italic; }
+
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+.rules > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rules p { color: var(--muted); font-size: 0.95rem; }
+@media (max-width: 640px) { .rules { grid-template-columns: 1fr; } }
+.principle { border-left: 3px solid var(--accent); padding: 4px 0 4px 20px; font-family: var(--display); font-size: 1.15rem; line-height: 1.45; font-weight: 500; }
+.principle span { color: var(--accent); }
+footer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 20px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Terrain / Messaging module</div>
+    <h1>Layered Messaging Architecture</h1>
+    <p class="lede">A PMM team messages at three altitudes at once: the company's master narrative, the platform's value story, and the product's full framework. Terrain holds every layer in one hierarchy. This page walks each layer field by field, populated with a worked example.</p>
+    <div class="callout"><b>The example company is Keelhaven</b>, a fictional enterprise risk management vendor with two platforms: Keelhaven GRC, the established system of record, and Tideline, its AI-native second platform. All names, figures, and quotes are invented demo data.</div>
+    <nav class="toc" aria-label="Jump to layer">
+      <a href="#company">Company</a>
+      <a href="#platform">Platform</a>
+      <a href="#product">Product</a>
+      <a href="#use-case" class="peer">Use case</a>
+      <a href="#shared">Shared records</a>
+    </nav>
+  </header>
+
+  <section>
+    <div class="eyebrow">The hierarchy</div>
+    <h2>Company, platform, then products and use cases as peers</h2>
+    <div class="strata">
+      <div class="stratum">
+        <span class="tag">Layer 1 / Company</span>
+        <h3>Keelhaven</h3>
+        <p>Identity, master narrative, brand pillars. Personas, POVs, and the Copy Bank are defined here once.</p>
+      </div>
+      <div class="row2">
+        <div class="stratum">
+          <span class="tag">Layer 2 / Platform</span>
+          <h3>Keelhaven GRC</h3>
+          <p>Full framework plus ICP. <span class="ex">Shown below</span></p>
+        </div>
+        <div class="stratum dim">
+          <span class="tag">Layer 2 / Platform</span>
+          <h3>Tideline</h3>
+          <p>Same shape, its own content.</p>
+        </div>
+      </div>
+      <div class="peers">
+        <div class="stratum">
+          <span class="tag">Layer 3 / Product</span>
+          <h3>Keelhaven IRM</h3>
+          <p>Full framework, proof points, linked use cases.</p>
+        </div>
+        <div class="link"><span aria-hidden="true">&#8644;</span><span>many to many</span></div>
+        <div class="stratum usecase">
+          <span class="tag">Layer 3 peer / Use case</span>
+          <h3>Audit Readiness</h3>
+          <p>Trigger, buyer, value, proof.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">The framework</div>
+    <h2>One framework, a fixed library of sections</h2>
+    <p>Company, platform, and product nodes each hold their own framework instance built from the same six sections. A per-layer schema decides which sections are active, and admins toggle them per layer. Use cases do not hold a framework; they have their own shape.</p>
+    <div class="table-scroll matrix">
+      <table>
+        <thead><tr><th>Section</th><th>Type</th><th class="c">Company</th><th class="c">Platform</th><th class="c">Product</th></tr></thead>
+        <tbody>
+          <tr><td>Value proposition</td><td>text</td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td></tr>
+          <tr><td>Positioning statement</td><td>text</td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td></tr>
+          <tr><td>Master narrative</td><td>text</td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="off" aria-label="inactive"></span></td><td class="c"><span class="off" aria-label="inactive"></span></td></tr>
+          <tr><td>Key differentiators</td><td>list</td><td class="c"><span class="off" aria-label="inactive"></span></td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td></tr>
+          <tr><td>Proof themes</td><td>list</td><td class="c"><span class="off" aria-label="inactive"></span></td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td></tr>
+          <tr><td>Messaging pillars</td><td>records</td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td><td class="c"><span class="on" aria-label="active"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Default schema. Filled dot = active by default; any section can be switched on at any layer. Every framework also carries a category label and links to the canonical stats its prose rests on.</p>
+  </section>
+
+  <!-- ============ COMPANY ============ -->
+  <section class="layer" id="company">
+    <div class="eyebrow">Layer 1</div>
+    <h2>Company: Keelhaven</h2>
+    <p>The brand altitude. One per workspace. Holds who the company is, the master narrative every POV ladders up to, and the records that are defined once and shared down the tree.</p>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>Keelhaven</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="2">Identity</td></tr>
+          <tr><td class="f"><b>name / legal name</b><span class="t">text</span></td><td class="v">Keelhaven / Keelhaven Technologies, Inc.</td></tr>
+          <tr><td class="f"><b>category</b><span class="t">text</span><span class="d">The market category it competes in</span></td><td class="v">Integrated Risk Management (GRC / IRM)</td></tr>
+          <tr><td class="f"><b>description</b><span class="t">text</span></td><td class="v">The enterprise risk system of record. For 25 years the authoritative place an organization's risk, compliance, and audit judgment lives, now carrying that judgment into the AI era with two platforms: classic Keelhaven GRC (the trusted system of record) and Tideline (AI-native autonomous IRM).</td></tr>
+          <tr><td class="f"><b>platforms</b><span class="t">refs</span></td><td class="v"><span class="chip">keelhaven-grc</span><span class="chip">tideline</span></td></tr>
+
+          <tr class="group"><td colspan="2">Framework</td></tr>
+          <tr><td class="f"><b>value proposition</b><span class="t">text</span></td><td class="v">Keelhaven is where enterprise risk lives. For 25 years the system of record trusted to hold an organization's risk, compliance, and judgment, and now the company carrying that judgment into the AI era.</td></tr>
+          <tr><td class="f"><b>positioning statement</b><span class="t">text</span></td><td class="v">For the enterprises that cannot afford to get risk wrong, Keelhaven is the risk management authority that defined the category and is now defining what it becomes. Unlike point tools that cover one slice of risk and AI newcomers with no record to stand on, Keelhaven pairs the depth of an installed system of record with AI-native autonomy you can actually audit.</td></tr>
+          <tr><td class="f"><b>master narrative</b><span class="t">text</span><span class="d">The brand story spine. Company-only by default; POVs ladder up to it</span></td><td class="v">
+            <p>Risk management is a discipline of accumulated judgment. Every control accepted, every exception granted, every finding closed is a decision that reflects what an organization knows about itself. For 25 years Keelhaven has been the place that record lives, the system of record for risk, compliance, and audit across the most regulated enterprises in the world.</p>
+            <p>That position is why Keelhaven is uniquely able to carry risk management into the AI era. A platform can only teach judgment to a machine if it already holds the judgment. Keelhaven does. The company now meets the market with two platforms that ladder up to one promise. Classic Keelhaven is the trusted system of record: broad program coverage, board-ready reporting, the depth that regulated industries depend on. Tideline is the AI-native frontier: it learns from every risk decision your team makes and handles the routine ones autonomously, with a rationale you can audit like you would a human reviewer.</p>
+            <p>Different altitudes, one brand bet. Risk is too consequential to hand to AI that cannot show its work, and too costly to keep running by hand. Keelhaven is the one company with both the record and the reach to do neither.</p>
+          </td></tr>
+          <tr><td class="f"><b>brand pillars</b><span class="t">records</span><span class="d">Pillar fields: title, headline, body, proof points, personas</span></td><td class="v">
+            <div class="pillar"><b>The System of Record for Risk</b><div class="h">The authoritative record of how an enterprise manages risk.</div><div class="meta">Proof: 25+ years as the enterprise risk system of record; one record from operational risk to the boardroom. Personas: CISO, CRO</div></div>
+            <div class="pillar"><b>Judgment, Compounded</b><div class="h">Your team's risk judgment should get more valuable over time, not evaporate.</div><div class="meta">Proof: decisions become durable, structured knowledge; institutional judgment survives turnover. Personas: CISO, Compliance Program Manager</div></div>
+            <div class="pillar"><b>Trust You Can Audit</b><div class="h">Whether a person or the AI decides, the reasoning is inspectable.</div><div class="meta">Proof: full provenance on human and autonomous decisions; plain-language rationale a regulator will accept. Personas: Compliance Program Manager, Internal Audit Director</div></div>
+          </td></tr>
+
+          <tr class="group"><td colspan="2">Defined here, used everywhere</td></tr>
+          <tr><td class="f"><b>personas</b><span class="t">records</span></td><td class="v"><span class="chip">Security-Focused CISO</span><span class="chip">Chief Risk Officer</span><span class="chip">Compliance Program Manager</span><span class="chip">Internal Audit Director</span><div class="note">One is shown in full under Shared records.</div></td></tr>
+          <tr><td class="f"><b>POVs</b><span class="t">records</span></td><td class="v"><span class="chip">Judgment is the asset, not the workflow</span><span class="chip">AI that can't show its work has no place in risk</span><span class="chip">Running risk by hand is now the bigger risk</span></td></tr>
+          <tr><td class="f"><b>copy bank</b><span class="t">records</span><span class="d">Elevator pitch and boilerplate by length and channel</span></td><td class="v">Approved boilerplate from one-liner to long form, tagged for email, website, sales deck, press, and social.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ PLATFORM ============ -->
+  <section class="layer" id="platform">
+    <div class="eyebrow">Layer 2</div>
+    <h2>Platform: Keelhaven GRC</h2>
+    <p>The value story for a product family. Carries the full framework plus the ideal customer profile, which is defined here because fit is a platform question.</p>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>Keelhaven GRC</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="2">Record</td></tr>
+          <tr><td class="f"><b>description</b><span class="t">text</span></td><td class="v">Classic Keelhaven governance, risk, and compliance platform. Installed-base IRM with AI-powered compliance automation.</td></tr>
+          <tr><td class="f"><b>default product</b><span class="t">ref</span></td><td class="v"><span class="chip">irm</span></td></tr>
+
+          <tr class="group"><td colspan="2">Framework</td></tr>
+          <tr><td class="f"><b>value proposition</b><span class="t">text</span></td><td class="v">The only IRM platform that connects risk, compliance, and audit in a single operational layer - so risk teams move faster and boards get the visibility they need.</td></tr>
+          <tr><td class="f"><b>positioning statement</b><span class="t">text</span></td><td class="v">For enterprise security and risk teams who need a single platform to manage risk, compliance, and audit programs, Keelhaven IRM delivers integrated risk intelligence and automated workflows that eliminate the complexity of managing risk across siloed tools. Unlike point solutions that address only one dimension of risk, Keelhaven connects your risk programs to business context so you can prioritize what matters and respond with confidence.</td></tr>
+          <tr><td class="f"><b>key differentiators</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Broadest program coverage in IRM: risk, compliance, audit, TPRM, BCM in one platform</li>
+            <li>25+ years of enterprise risk management expertise embedded in the product</li>
+            <li>Deployment flexibility: cloud, on-prem, and hybrid for regulated industries</li>
+            <li>Deep integration ecosystem: 200+ pre-built connectors</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>proof themes</b><span class="t">list</span></td><td class="v"><span class="chip">Audit time reduction</span><span class="chip">Tool consolidation</span><span class="chip">Regulatory examination readiness</span><span class="chip">Board visibility and reporting</span></td></tr>
+          <tr><td class="f"><b>messaging pillars</b><span class="t">records</span></td><td class="v">
+            <div class="pillar"><b>Integrated Risk Intelligence</b><div class="h">One platform. Every risk program.</div><div class="meta">Proof: customers reduce risk management tool sprawl by 60% on average; unified risk register across all programs. Personas: CISO, CRO</div></div>
+            <div class="pillar"><b>Automated Compliance Workflows</b><div class="h">Compliance on autopilot.</div><div class="meta">Proof: average 40% reduction in audit preparation time; automated evidence collection from 200+ integrations. Personas: Compliance Program Manager, Internal Audit Director</div></div>
+            <div class="pillar"><b>Board-Ready Risk Reporting</b><div class="h">Turn risk data into board decisions.</div><div class="meta">Proof: pre-built executive dashboards and board reporting templates; risk appetite tracking against business objectives. Personas: CISO, CRO</div></div>
+          </td></tr>
+
+          <tr class="group"><td colspan="2">Ideal customer profile (characteristics first)</td></tr>
+          <tr><td class="f"><b>fit dimensions</b><span class="t">groups</span><span class="d">Labeled groups of qualities a best-fit customer has</span></td><td class="v">
+            <span class="sub-label">Risk and compliance program</span>
+            <ul>
+              <li>A dedicated risk and compliance function, not compliance handled on the side by IT or legal</li>
+              <li>Complex compliance requirements spanning several regulatory frameworks at once</li>
+              <li>Risk, compliance, audit, third-party, and continuity programs run as separate efforts on separate tools</li>
+              <li>Board-level reporting on risk posture expected on a fixed cadence</li>
+            </ul>
+            <div class="sub"><span class="sub-label">Organization</span>
+            <ul>
+              <li>Enterprise scale, with enough business units and geographies that risk data fragments</li>
+              <li>A regulated industry where an audit finding carries real financial or licensing consequence</li>
+              <li>Deployment constraints that rule out cloud-only vendors, such as data residency or on-prem mandates</li>
+            </ul></div>
+          </td></tr>
+          <tr><td class="f"><b>triggers</b><span class="t">list</span><span class="d">When an account is in market, not who fits</span></td><td class="v"><ul>
+            <li>A failed audit or a backlog of open findings that is no longer defensible</li>
+            <li>A new or expanded regulatory obligation landing on the program</li>
+            <li>A GRC contract renewal or a point-solution rollout that has stalled</li>
+            <li>A merger or acquisition that doubles the control environment</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>amplifiers</b><span class="t">list</span><span class="d">Conditions that deepen fit</span></td><td class="v"><ul>
+            <li>More regulated entities, subsidiaries, or geographies, which multiply every fit signal</li>
+            <li>An existing GRC investment with diminishing returns, which sharpens the displacement case</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>firmographics: size</b><span class="t">text</span><span class="d">Derived from the characteristics above</span></td><td class="v">Large enough to fund a dedicated risk and compliance function: practically 1,000+ employees and $1B+ revenue, with no upper bound. A truer floor than headcount is a named risk owner and a standing audit program.</td></tr>
+          <tr><td class="f"><b>firmographics: verticals</b><span class="t">list</span></td><td class="v"><span class="chip">Financial services</span><span class="chip">Healthcare</span><span class="chip">Energy and utilities</span><span class="chip">Government</span><span class="chip">Technology</span></td></tr>
+          <tr><td class="f"><b>firmographics: technographic</b><span class="t">list</span></td><td class="v"><ul>
+            <li>An incumbent GRC or IRM install, the sharpest in-market signal</li>
+            <li>Spreadsheet-based control testing running alongside a partial GRC deployment</li>
+            <li>An established security and IT stack the risk program has to pull evidence from</li>
+          </ul></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ PRODUCT ============ -->
+  <section class="layer" id="product">
+    <div class="eyebrow">Layer 3</div>
+    <h2>Product: Keelhaven IRM</h2>
+    <p>Where sales and marketing meet the buyer, so PMM works at full depth here. The product inherits from its platform and company and says something narrower: the platform sells consolidation, the product sells the daily work of testing controls and closing findings.</p>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>Keelhaven IRM</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="2">Record</td></tr>
+          <tr><td class="f"><b>description</b><span class="t">text</span></td><td class="v">Integrated risk management product. The core GRC workflow engine trusted by enterprise compliance teams.</td></tr>
+
+          <tr class="group"><td colspan="2">Framework</td></tr>
+          <tr><td class="f"><b>value proposition</b><span class="t">text</span></td><td class="v">Keelhaven IRM is the workflow engine where compliance work actually gets done: controls tested, evidence collected, findings closed, all against one risk register, so the audit is a report you run instead of a project you staff.</td></tr>
+          <tr><td class="f"><b>positioning statement</b><span class="t">text</span></td><td class="v">For compliance program managers and internal audit leaders who carry the evidence burden for several frameworks at once, Keelhaven IRM is the GRC workflow engine that maps every control, test, and finding to a single risk register. Unlike point compliance tools that automate one framework at a time, IRM tests a control once and satisfies every framework that depends on it.</td></tr>
+          <tr><td class="f"><b>key differentiators</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Test once, satisfy many: one control maps to SOX, ISO 27001, NIST, PCI-DSS, and HIPAA requirements at the same time</li>
+            <li>Evidence collected at the source through 200+ pre-built integrations, not uploaded by hand</li>
+            <li>Findings, exceptions, and remediation tracked in the same register as the controls they came from</li>
+            <li>Runs cloud, on-prem, or hybrid for programs with data residency mandates</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>proof themes</b><span class="t">list</span></td><td class="v"><span class="chip">Audit preparation time</span><span class="chip">Evidence automation</span><span class="chip">Cross-framework control reuse</span><span class="chip">Finding closure rate</span></td></tr>
+          <tr><td class="f"><b>messaging pillars</b><span class="t">records</span></td><td class="v">
+            <div class="pillar"><b>Test Once, Satisfy Many</b><div class="h">One control test. Every framework that needs it.</div><div class="meta">Proof: pre-built frameworks for SOX, ISO 27001, NIST, PCI-DSS, HIPAA. Personas: Compliance Program Manager, Internal Audit Director</div></div>
+            <div class="pillar"><b>Evidence at the Source</b><div class="h">Stop fetching evidence. Start reviewing it.</div><div class="meta">Proof: automated evidence collection from 200+ integrations; average 40% reduction in audit preparation time. Personas: Compliance Program Manager, Internal Audit Director</div></div>
+            <div class="pillar"><b>One Register, Start to Finish</b><div class="h">From control to finding to board report, in one record.</div><div class="meta">Proof: unified risk register across all programs; CISO quote on replacing a 12-tool stack. Personas: Compliance Program Manager, CRO</div></div>
+          </td></tr>
+
+          <tr class="group"><td colspan="2">Attached to the product</td></tr>
+          <tr><td class="f"><b>proof points</b><span class="t">records</span><span class="d">Eight approved for IRM; two shown</span></td><td class="v"><ul>
+            <li>Average 40% reduction in audit preparation time after implementing Keelhaven automated workflows <span class="note">(stat, customer data)</span></li>
+            <li class="quote">"Keelhaven gave us a single source of truth for the audit committee. We went from a 12-tool mess to one platform that shows risk posture in real time." <span class="note">(quote, CISO, global insurance company)</span></li>
+          </ul></td></tr>
+          <tr><td class="f"><b>use cases</b><span class="t">derived</span><span class="d">Computed from the use cases that link here</span></td><td class="v"><span class="chip">Audit Readiness</span><span class="chip">Board Risk Reporting</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ USE CASE ============ -->
+  <section class="layer" id="use-case">
+    <div class="eyebrow peer">Layer 3 peer</div>
+    <h2>Use case: Audit Readiness</h2>
+    <p>A peer of products under a platform, linked many-to-many. It does not carry a framework. Its lighter shape follows how a buyer actually arrives: a situation, a person, an outcome, and evidence.</p>
+    <div class="table-scroll ex-table peer">
+      <table>
+        <thead><tr><th>Field</th><th>Audit Readiness</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="2">Placement</td></tr>
+          <tr><td class="f"><b>platform</b><span class="t">ref</span></td><td class="v"><span class="chip">keelhaven-grc</span></td></tr>
+          <tr><td class="f"><b>products</b><span class="t">refs</span><span class="d">One or many</span></td><td class="v"><span class="chip">irm</span></td></tr>
+          <tr class="group"><td colspan="2">Message</td></tr>
+          <tr><td class="f"><b>trigger</b><span class="t">text</span><span class="d">The problem situation; when this matters</span></td><td class="v">Audit season turns into a fire drill. Evidence is scattered across spreadsheets, email, and ticketing systems, and the team spends weeks assembling what should already exist.</td></tr>
+          <tr><td class="f"><b>buyer</b><span class="t">refs</span><span class="d">From the company persona library</span></td><td class="v"><span class="chip">Compliance Program Manager</span><span class="chip">Internal Audit Director</span></td></tr>
+          <tr><td class="f"><b>value</b><span class="t">text</span><span class="d">The outcome it delivers</span></td><td class="v">Walk into every audit with evidence already collected and mapped to controls, so the team spends its time on findings instead of fetching.</td></tr>
+          <tr><td class="f"><b>proof</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Average 40% reduction in audit preparation time</li>
+            <li>Automated evidence collection from 200+ integrations</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>stats</b><span class="t">refs</span><span class="d">Canonical numbers the trigger and value rest on</span></td><td class="v"><span class="note">None linked yet in the demo data.</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Inheritance: a use case resolves use case + platform + company. Linked products are references, not parents.</p>
+  </section>
+
+  <!-- ============ SHARED ============ -->
+  <section class="layer" id="shared">
+    <div class="eyebrow">Shared records</div>
+    <h2>Records referenced across layers</h2>
+    <p>Defined once and referenced from the layers above, so a change in one place carries everywhere it is used.</p>
+
+    <h3>Persona: Compliance Program Manager</h3>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>Compliance Program Manager</th></tr></thead>
+        <tbody>
+          <tr><td class="f"><b>title / function</b><span class="t">text</span></td><td class="v">VP / Director of Compliance, Risk and Compliance</td></tr>
+          <tr><td class="f"><b>seniority / buying role</b><span class="t">choice</span><span class="d">executive, director, manager, ic / champion, decision maker, influencer, blocker, end user</span></td><td class="v"><span class="chip">director</span><span class="chip">champion</span></td></tr>
+          <tr><td class="f"><b>goals</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Pass audits without a heroic all-hands sprint every cycle</li>
+            <li>Map controls once and satisfy multiple frameworks without rebuilding from scratch each time</li>
+            <li>Reduce the time between an auditor's evidence request and delivery from days to hours</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>pain points</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Evidence collection is entirely manual: spreadsheets, email chains, and SharePoint folders that nobody organizes the same way twice</li>
+            <li>Same controls mapped to five different frameworks with no crosswalk and constant duplication of effort</li>
+            <li>Audit prep takes weeks every cycle and consumes the whole team while real compliance work falls behind</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>objections</b><span class="t">list</span></td><td class="v"><ul>
+            <li>We can just use spreadsheets</li>
+            <li>Our auditors have their own tools</li>
+            <li>How long until we get real value?</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>trust signals / skepticism triggers</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Trusts: a demo that loads their specific frameworks pre-built, not placeholders</li>
+            <li>Distrusts: "AI-powered compliance" without explaining what the AI does at the task level</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>vocabulary</b><span class="t">lists</span><span class="d">Natural terms / terms that land badly</span></td><td class="v"><span class="sub-label">Natural</span><span class="chip">controls</span><span class="chip">crosswalk</span><span class="chip">evidence collection</span><span class="chip">attestation</span><span class="chip">compensating controls</span><div class="sub"><span class="sub-label">Reacts badly to</span><span class="chip">turnkey compliance</span><span class="chip">we handle it all</span><span class="chip">out-of-the-box compliance</span></div></td></tr>
+          <tr><td class="f"><b>messaging angle</b><span class="t">text</span></td><td class="v">Lead with time savings on evidence collection and audit prep. The multi-framework crosswalk story lands second. Jordan is not the final signer, so also give them the language to build the internal case upward.</td></tr>
+          <tr><td class="f"><b>key questions</b><span class="t">list</span></td><td class="v"><ul>
+            <li>Which compliance frameworks are pre-built and which require customization?</li>
+            <li>Can we map one control to satisfy requirements across multiple frameworks?</li>
+            <li>How do our external auditors interact with the platform?</li>
+          </ul></td></tr>
+          <tr><td class="f"><b>also carries</b><span class="t">records</span></td><td class="v">Profile (background, reports to, team size), priorities, hot topics, internal dynamics, and evaluation process.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Point of view: Judgment is the asset, not the workflow</h3>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>POV</th></tr></thead>
+        <tbody>
+          <tr><td class="f"><b>claim</b><span class="t">text</span><span class="d">The opinionated thesis</span></td><td class="v">The value in a risk program is the accumulated judgment behind every accepted control and granted exception, not the workflow that routes the paperwork. GRC tools that optimize the workflow and ignore the judgment are automating the wrong layer.</td></tr>
+          <tr><td class="f"><b>shift</b><span class="t">text</span><span class="d">What changed; why now</span></td><td class="v">For a decade GRC competed on workflow and automation. AI changes the question: a machine can only inherit judgment a platform already captured, so the durable asset is the decision record, not the routing.</td></tr>
+          <tr><td class="f"><b>old way</b><span class="t">text</span><span class="d">What it argues against</span></td><td class="v">Treating risk management as a workflow problem to be sped up, where the system of record is a filing cabinet rather than a body of reasoning.</td></tr>
+          <tr><td class="f"><b>stakes</b><span class="t">text</span><span class="d">The cost of ignoring it</span></td><td class="v">You cannot teach an AI judgment you never captured. Organizations that treated their GRC tool as workflow have nothing to hand the AI era and will rebuild their decision history under deadline.</td></tr>
+          <tr><td class="f"><b>ladders to</b><span class="t">text</span><span class="d">How it reinforces the master narrative</span></td><td class="v">Reinforces the spine directly: risk management is a discipline of accumulated judgment, and Keelhaven is where that record lives.</td></tr>
+          <tr><td class="f"><b>spokesperson / scope / maturity</b><span class="t">text / refs / choice</span></td><td class="v"><span class="chip">CEO</span><span class="chip">company level</span><span class="chip">active</span></td></tr>
+          <tr><td class="f"><b>proof points</b><span class="t">refs</span></td><td class="v">The 40% audit-prep stat and the 12-tool CISO quote.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Messaging decision: retiring "integrated"</h3>
+    <div class="table-scroll ex-table">
+      <table>
+        <thead><tr><th>Field</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td class="f"><b>scope</b><span class="t">level + ref</span><span class="d">The node it was made at</span></td><td class="v"><span class="chip">platform</span><span class="chip">keelhaven-grc</span></td></tr>
+          <tr><td class="f"><b>date / segment / motion</b><span class="t">text</span></td><td class="v">2026-05-16 / All segments / Positioning clarification</td></tr>
+          <tr><td class="f"><b>before</b><span class="t">text</span></td><td class="v">Integrated Risk Intelligence: the platform that connects your risk programs.</td></tr>
+          <tr><td class="f"><b>after</b><span class="t">text</span></td><td class="v">One platform for risk, compliance, audit, and third-party risk, so your teams stop managing risk in silos.</td></tr>
+          <tr><td class="f"><b>rationale</b><span class="t">text</span></td><td class="v">Win/loss analysis and call analysis both showed that "integrated" was being interpreted as IT system integration rather than risk program integration. Three evaluation losses showed reps spending 10+ minutes recovering from the IT integration framing. Updated language leads with the program consolidation story explicitly.</td></tr>
+          <tr><td class="f"><b>tags</b><span class="t">list</span></td><td class="v"><span class="chip">positioning</span><span class="chip">top-of-funnel</span><span class="chip">competitive</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Why it is shaped this way</div>
+    <div class="rules">
+      <div><h3>Fixed sections, not a form-builder</h3><p>A form-builder becomes a CMS project and loses the tailored rendering: pillars with proof and differentiators each display differently. The fixed library still lets one company put pillars at platform and another at product.</p></div>
+      <div><h3>Use cases beside products, not inside</h3><p>Where use cases belong depends on how a company packages. Linking many-to-many avoids forcing the choice, the same pattern as personas: define once, associate across products.</p></div>
+      <div><h3>Decisions at any layer</h3><p>A messaging decision carries its own scope and shows up on the node it was made at, so the reason a line changed stays next to the line.</p></div>
+      <div><h3>Context in place</h3><p>The module is a navigator: a tree in a left rail, a detail pane for the selected node. Buyers enter at a product or use case and the messaging pulls them up to the platform.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Brand vs. messaging</div>
+    <h2>Brand is standards. Messaging is content.</h2>
+    <p class="principle">Brand governs <span>how</span> work is expressed. Messaging is <span>the argument itself.</span></p>
+    <p>Voice limits how things are said, so it is brand, not a framework section. Voice, the design system, the owned lexicon, and legal and confidentiality defaults live in brand settings and cascade from company to platform to product.</p>
+  </section>
+
+  <footer>Terrain, an operating system for product marketing. Keelhaven is fictional demo data.</footer>
+</div>
+</body>
+</html>
